@@ -1,0 +1,995 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AegisLedger — Live Gno.land Onyx Explorer &amp; Tamper-Verification Lab</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%2338bdf8' d='M16 1 29 6v9c0 7-6 12-13 16C9 27 3 22 3 15V6z'/%3E%3Cpath fill='none' stroke='%23080c14' stroke-width='3' d='m9 16 5 5 9-11'/%3E%3C/svg%3E" />
+  <style>
+    :root {
+      --bg: #080c14;
+      --panel: #0f1623;
+      --panel-alt: #151e30;
+      --border: #233047;
+      --text: #e6edf7;
+      --muted: #8ea1bd;
+      --accent: #38bdf8;
+      --green: #10b981;
+      --green-bg: rgba(16, 185, 129, 0.14);
+      --amber: #f59e0b;
+      --amber-bg: rgba(245, 158, 11, 0.14);
+      --rose: #f43f5e;
+      --rose-bg: rgba(244, 63, 94, 0.14);
+      --purple: #a78bfa;
+      --purple-bg: rgba(167, 139, 250, 0.14);
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, Helvetica, Arial, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: var(--sans);
+      background: radial-gradient(circle at top right, #122038 0%, var(--bg) 52%);
+      color: var(--text);
+      line-height: 1.5;
+      min-height: 100vh;
+    }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .container { max-width: 1240px; margin: 0 auto; padding: 24px 20px 64px; }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 16px;
+      padding-bottom: 20px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 24px;
+    }
+    .brand h1 { margin: 0 0 6px; font-size: 28px; letter-spacing: -0.02em; }
+    .brand p { margin: 0; color: var(--muted); max-width: 720px; font-size: 14px; }
+    .status-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-family: var(--mono);
+      background: var(--panel);
+      border: 1px solid var(--border);
+    }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--amber); }
+    .dot.live { background: var(--green); box-shadow: 0 0 10px var(--green); }
+    .dot.err { background: var(--rose); }
+    button {
+      font-family: var(--sans);
+      font-size: 13px;
+      font-weight: 600;
+      padding: 8px 14px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--panel-alt);
+      color: var(--text);
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s;
+    }
+    button:hover { background: #1e2c44; border-color: var(--accent); }
+    button.primary { background: #0ea5e9; border-color: #38bdf8; color: #04101d; }
+    button.primary:hover { background: #38bdf8; }
+    button.danger { background: rgba(244, 63, 94, 0.2); border-color: var(--rose); color: #fecdd3; }
+    button.danger:hover { background: rgba(244, 63, 94, 0.35); }
+    button.small { padding: 4px 10px; font-size: 12px; }
+    .links-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 22px;
+      font-size: 13px;
+    }
+    .link-chip {
+      padding: 6px 12px;
+      border-radius: 8px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-family: var(--mono);
+      font-size: 12px;
+    }
+    .link-chip:hover { border-color: var(--accent); text-decoration: none; }
+    .grid-metrics {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(215px, 1fr));
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+    .card {
+      min-width: 0;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px 18px;
+    }
+    .card h2 { margin: 0 0 12px; font-size: 16px; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+    .card h3 { margin: 0 0 10px; font-size: 14px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }
+    .metric-label { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+    .metric-val { font-size: 26px; font-weight: 700; margin: 4px 0; font-family: var(--mono); }
+    .metric-sub { font-size: 12px; color: var(--muted); }
+    .merkle-box {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 16px;
+      margin-bottom: 22px;
+      font-family: var(--mono);
+      font-size: 12px;
+    }
+    .merkle-hash { color: var(--accent); word-break: break-all; }
+    .split {
+      display: grid;
+      grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+      gap: 18px;
+      margin-bottom: 22px;
+    }
+    @media (max-width: 980px) { .split { grid-template-columns: minmax(0, 1fr); } }
+    .table-scroll { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+    th { font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
+    tr.clickable { cursor: pointer; transition: background 0.12s; }
+    tr.clickable:hover, tr.clickable.selected { background: var(--panel-alt); }
+    .mono { font-family: var(--mono); }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-family: var(--mono);
+      font-weight: 600;
+    }
+    .b-green { background: var(--green-bg); color: var(--green); }
+    .b-amber { background: var(--amber-bg); color: var(--amber); }
+    .b-rose { background: var(--rose-bg); color: var(--rose); }
+    .b-purple { background: var(--purple-bg); color: var(--purple); }
+    .b-muted { background: #1c2638; color: var(--muted); }
+    .delta-pos { color: var(--green); font-weight: 600; font-family: var(--mono); }
+    .delta-neg { color: var(--rose); font-weight: 600; font-family: var(--mono); }
+    .filters { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+    .filter-btn.active { background: #0ea5e9; color: #04101d; border-color: #38bdf8; }
+    .kv-list { display: grid; grid-template-columns: min(36%, 140px) minmax(0, 1fr); gap: 8px 12px; font-size: 13px; margin-bottom: 14px; }
+    .kv-k { color: var(--muted); }
+    .kv-v, .verdict-box, #evDetailBody > .mono, #evDetailBody p, #evDetailBody li { overflow-wrap: anywhere; }
+    #labVerdictDetails { white-space: pre-line; }
+    .lab-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+    @media (max-width: 900px) { .lab-grid { grid-template-columns: minmax(0, 1fr); } }
+    @media (max-width: 600px) { .card h2 { flex-wrap: wrap; } }
+    label { display: block; font-size: 12px; color: var(--muted); margin: 10px 0 4px; text-transform: uppercase; letter-spacing: 0.04em; }
+    input[type="text"], input[type="number"], textarea, select {
+      width: 100%;
+      background: #0a0f1a;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--text);
+      padding: 8px 10px;
+      font-family: var(--mono);
+      font-size: 12px;
+    }
+    textarea { min-height: 76px; resize: vertical; }
+    .verdict-box {
+      border-radius: 10px;
+      padding: 14px 16px;
+      margin-top: 12px;
+      border: 1px solid var(--border);
+      background: #0a0f1a;
+      font-family: var(--mono);
+      font-size: 12px;
+    }
+    .verdict-box.ok { border-color: var(--green); background: rgba(16, 185, 129, 0.09); }
+    .verdict-box.fail { border-color: var(--rose); background: rgba(244, 63, 94, 0.11); }
+    .verdict-title { font-size: 15px; font-weight: 700; margin-bottom: 6px; }
+    .verdict-box.ok .verdict-title { color: var(--green); }
+    .verdict-box.fail .verdict-title { color: var(--rose); }
+    pre.code {
+      background: #070b12;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      overflow-x: auto;
+      font-family: var(--mono);
+      font-size: 11.5px;
+      color: #cbd5e1;
+      margin: 8px 0 0;
+      white-space: pre-wrap;
+      word-break: break-all;
+    }
+    .empty { color: var(--muted); font-size: 13px; padding: 12px 0; }
+    footer {
+      margin-top: 32px;
+      padding-top: 16px;
+      border-top: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 12px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 10px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="brand">
+        <h1>AegisLedger</h1>
+        <p>Zero-backend live explorer for Gno.land Onyx (<code>onyx-1</code>): cryptographically sealed public evidence (SHA-256 + RFC 6962 §2.1 Merkle frontier) driving deterministic, zero-float 8-factor DeFi protocol valuations via accredited independent reviewer consensus.</p>
+      </div>
+      <div class="status-bar">
+        <span class="pill"><span class="dot" id="connDot"></span><span id="connText">Connecting to rpc.onyx.testnets.gno.land...</span></span>
+        <button id="refreshBtn" class="primary">Refresh Live Chain</button>
+      </div>
+    </header>
+
+    <div class="links-row">
+      <a class="link-chip" href="https://onyx.testnets.gno.land/r/g1zyxq3dwrjyq3f97wgm0att0wpmz5my5x97z0je/aegisledger" target="_blank" rel="noopener noreferrer">Gnoweb Live Realm ↗</a>
+      <a class="link-chip" href="https://onyx.testnets.gno.land/r/g1zyxq3dwrjyq3f97wgm0att0wpmz5my5x97z0je/aegisledger$source" target="_blank" rel="noopener noreferrer">Realm $source ↗</a>
+      <a class="link-chip" href="https://onyx.testnets.gno.land/p/g1zyxq3dwrjyq3f97wgm0att0wpmz5my5x97z0je/evidence" target="_blank" rel="noopener noreferrer">Reusable p/evidence ↗</a>
+      <a class="link-chip" href="https://onyx.testnets.gno.land/r/g1zyxq3dwrjyq3f97wgm0att0wpmz5my5x97z0je/aegisledger$help" target="_blank" rel="noopener noreferrer">Gnoweb Actions ↗</a>
+      <a class="link-chip" href="https://github.com/leefanqing/aegisledger" target="_blank" rel="noopener noreferrer">GitHub Source ↗</a>
+    </div>
+
+    <div class="grid-metrics">
+      <div class="card">
+        <div class="metric-label">Live On-Chain Protocols</div>
+        <div class="metric-val" id="mLiveProto">—</div>
+        <div class="metric-sub" id="mGenProto">Genesis benchmarks: —</div>
+      </div>
+      <div class="card">
+        <div class="metric-label">Live Sealed Evidences</div>
+        <div class="metric-val" id="mLiveEv">—</div>
+        <div class="metric-sub" id="mEvBreakdown">Verified / Pending / Disputed</div>
+      </div>
+      <div class="card">
+        <div class="metric-label">Live Valuation Events</div>
+        <div class="metric-val" id="mLiveVal">—</div>
+        <div class="metric-sub" id="mGenVal">Genesis showcase: —</div>
+      </div>
+      <div class="card">
+        <div class="metric-label">Reviewer Committee</div>
+        <div class="metric-val" id="mCommittee">—</div>
+        <div class="metric-sub" id="mCommitteeSub">Quorum 2 · Independent Dispute 2</div>
+      </div>
+    </div>
+
+    <div class="merkle-box">
+      <div>
+        <span style="color: var(--muted);">RFC 6962 §2.1 VERSIONED COMMITMENT: </span>
+        <span class="merkle-hash" id="merkleCommitment">loading...</span>
+      </div>
+      <button id="copyMerkleBtn" class="small">Copy Commitment</button>
+    </div>
+
+    <div class="split">
+      <div class="card">
+        <h2>
+          <span>8-Factor DeFi Protocol Valuation Board</span>
+          <span class="badge b-muted" id="protoCountBadge">0 tracked</span>
+        </h2>
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Protocol</th>
+                <th>Origin</th>
+                <th>8-Factor</th>
+                <th>TGE Prob</th>
+                <th>Implied FDV</th>
+                <th>Delta</th>
+              </tr>
+            </thead>
+            <tbody id="protoTbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>
+          <span id="protoDetailTitle">Protocol Valuation Inspector</span>
+          <a id="protoGnowebLink" class="badge b-muted" href="#" target="_blank" rel="noopener noreferrer" style="display:none;">Gnoweb ↗</a>
+        </h2>
+        <div id="protoDetailBody" class="empty">Select any protocol row on the left to inspect its deterministic integer valuation and live on-chain audit trail.</div>
+      </div>
+    </div>
+
+    <div class="split">
+      <div class="card">
+        <h2>
+          <span>Sealed Evidence Ledger</span>
+          <span class="badge b-muted" id="evCountBadge">0 anchored</span>
+        </h2>
+        <div class="filters" id="evFilters">
+          <button class="small filter-btn active" data-filter="ALL">All</button>
+          <button class="small filter-btn" data-filter="LIVE">Live Only</button>
+          <button class="small filter-btn" data-filter="VERIFIED">Verified</button>
+          <button class="small filter-btn" data-filter="PENDING">Pending</button>
+          <button class="small filter-btn" data-filter="DISPUTED">Disputed</button>
+          <button class="small filter-btn" data-filter="GENESIS">Genesis</button>
+        </div>
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Scope</th>
+                <th>Protocol</th>
+                <th>Verdict</th>
+                <th>Status</th>
+                <th>Reviews</th>
+                <th>Seal</th>
+              </tr>
+            </thead>
+            <tbody id="evTbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>
+          <span id="evDetailTitle">Evidence Dossier</span>
+          <a id="evGnowebLink" class="badge b-muted" href="#" target="_blank" rel="noopener noreferrer" style="display:none;">Gnoweb ↗</a>
+        </h2>
+        <div id="evDetailBody" class="empty">Select any evidence record to inspect its canonical SHA-256 seal, frozen signal weight, sources, and verify live on Onyx.</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>
+        <span>Interactive 1-Byte Tamper Lab (Browser WebCrypto + Live Onyx <code>vm/qeval</code>)</span>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button id="tamperOneByteBtn" class="danger small">Tamper 1 Byte</button>
+          <button id="restoreOrigBtn" class="small">Restore Original</button>
+          <button id="runVerifyBtn" class="primary small">Verify Locally + On Onyx VM</button>
+        </div>
+      </h2>
+      <p style="margin:0 0 12px; font-size:13px; color:var(--muted);">
+        Load any anchored evidence from the ledger above (or edit a single character in the claim below). AegisLedger recomputes the exact length-prefixed canonical SHA-256 both locally in your browser (WebCrypto) and live inside the Onyx Gno VM via zero-gas <code>VerifyExternalPackageWithSources</code> + <code>LookupSealStatus</code>.
+      </p>
+      <div class="lab-grid">
+        <div>
+          <label for="labEvidenceSelect">Load Anchored Evidence</label>
+          <select id="labEvidenceSelect"></select>
+
+          <label for="labClaim">Claim Text (edit even 1 byte to trigger cryptographic rejection)</label>
+          <textarea id="labClaim"></textarea>
+
+          <div style="display:grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap:10px;">
+            <div>
+              <label for="labVerdict">Verdict</label>
+              <select id="labVerdict">
+                <option value="confirmed">confirmed</option>
+                <option value="refuted">refuted</option>
+                <option value="uncertain">uncertain</option>
+              </select>
+            </div>
+            <div>
+              <label for="labConfidence">Confidence (bps, 0–10000)</label>
+              <input id="labConfidence" type="number" min="0" max="10000" value="8500" />
+            </div>
+          </div>
+
+          <label for="labExpectedSeal">Anchored Expected SHA-256 Seal (64 hex)</label>
+          <input id="labExpectedSeal" type="text" readonly />
+        </div>
+        <div>
+          <label>Verification Verdict (Dual Local WebCrypto + Live Onyx VM)</label>
+          <div id="labVerdictBox" class="verdict-box">
+            <div class="verdict-title" id="labVerdictTitle">Ready to verify</div>
+            <div id="labVerdictDetails">Select an evidence record and click "Verify Locally + On Onyx VM".</div>
+          </div>
+
+          <label>Canonical Length-Prefixed Bytes (<code>p/evidence.CanonicalBytes</code>)</label>
+          <pre id="labCanonicalPre" class="code"></pre>
+        </div>
+      </div>
+    </div>
+
+    <footer>
+      <div>
+        AegisLedger · Pure Go/Gno on Gno.land Onyx (<code>onyx-1</code>) · Zero backend, zero API key, 100% read-only direct RPC.
+      </div>
+      <div>
+        MIT License · Built with <code>p/nt/avl/v0</code>, <code>p/nt/seqid/v0</code>, <code>p/nt/markdown/sanitize/v0</code>
+      </div>
+    </footer>
+  </div>
+
+  <script>
+    (() => {
+      "use strict";
+
+      const RPC_BASE = "https://rpc.onyx.testnets.gno.land";
+      const GNOWEB_BASE = "https://onyx.testnets.gno.land";
+      const DEPLOYER = "g1zyxq3dwrjyq3f97wgm0att0wpmz5my5x97z0je";
+      const REALM_PATH = `gno.land/r/${DEPLOYER}/aegisledger`;
+
+      let ledgerData = null;
+      let selectedProtocolSlug = null;
+      let selectedEvidenceId = null;
+      let activeFilter = "ALL";
+      let labOriginalEvidence = null;
+
+      // --- Safe formatting helpers ---
+      function fmtUSD(n) {
+        const num = Number(n);
+        if (!Number.isFinite(num)) return "—";
+        const sign = num < 0 ? "-" : "";
+        return sign + "$" + Math.abs(Math.trunc(num)).toLocaleString("en-US");
+      }
+      function fmtSignedUSD(n) {
+        const num = Number(n);
+        if (!Number.isFinite(num) || num === 0) return "—";
+        return (num > 0 ? "+" : "") + fmtUSD(num);
+      }
+      function fmtBps(bps) {
+        const num = Number(bps);
+        if (!Number.isFinite(num)) return "—";
+        return (num / 100).toFixed(2) + "%";
+      }
+      function shortHex(h) {
+        if (!h || h.length <= 16) return h || "";
+        return h.slice(0, 10) + "…" + h.slice(-6);
+      }
+      function safeHref(url) {
+        if (typeof url !== "string") return null;
+        if (url.startsWith("https://") || url.startsWith("http://")) return url;
+        return null;
+      }
+      function el(tag, attrs, ...children) {
+        const node = document.createElement(tag);
+        if (attrs) {
+          for (const [k, v] of Object.entries(attrs)) {
+            if (k === "class") node.className = v;
+            else if (k === "text") node.textContent = v;
+            else if (k.startsWith("on") && typeof v === "function") node.addEventListener(k.slice(2), v);
+            else if (v !== null && v !== undefined) node.setAttribute(k, String(v));
+          }
+        }
+        for (const ch of children) {
+          if (ch === null || ch === undefined) continue;
+          if (typeof ch === "string") node.appendChild(document.createTextNode(ch));
+          else node.appendChild(ch);
+        }
+        return node;
+      }
+
+      // --- Hex / Base64 / Gno qeval decoder ---
+      function utf8ToHex(str) {
+        const bytes = new TextEncoder().encode(str);
+        let out = "";
+        for (const b of bytes) out += b.toString(16).padStart(2, "0");
+        return out;
+      }
+      function base64ToUtf8(b64) {
+        const bin = atob(b64);
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        return new TextDecoder("utf-8").decode(bytes);
+      }
+      function escapeGnoStringLiteral(str) {
+        let out = '"';
+        for (let i = 0; i < str.length; i++) {
+          const ch = str[i];
+          const code = str.charCodeAt(i);
+          if (ch === "\\") out += "\\\\";
+          else if (ch === '"') out += '\\"';
+          else if (ch === "\n") out += "\\n";
+          else if (ch === "\r") out += "\\r";
+          else if (ch === "\t") out += "\\t";
+          else if (code < 0x20) out += "\\u" + code.toString(16).padStart(4, "0");
+          else out += ch;
+        }
+        return out + '"';
+      }
+      function unescapeGoDoubleQuoted(inner) {
+        const outBytes = [];
+        const enc = new TextEncoder();
+        for (let i = 0; i < inner.length; i++) {
+          const ch = inner[i];
+          if (ch !== "\\") {
+            const cp = inner.codePointAt(i);
+            if (cp > 0xffff) i++;
+            for (const b of enc.encode(String.fromCodePoint(cp))) outBytes.push(b);
+            continue;
+          }
+          i++;
+          if (i >= inner.length) break;
+          const esc = inner[i];
+          if (esc === "n") outBytes.push(0x0a);
+          else if (esc === "r") outBytes.push(0x0d);
+          else if (esc === "t") outBytes.push(0x09);
+          else if (esc === '"') outBytes.push(0x22);
+          else if (esc === "\\") outBytes.push(0x5c);
+          else if (esc === "a") outBytes.push(0x07);
+          else if (esc === "b") outBytes.push(0x08);
+          else if (esc === "f") outBytes.push(0x0c);
+          else if (esc === "v") outBytes.push(0x0b);
+          else if (esc === "x" && i + 2 < inner.length) {
+            outBytes.push(parseInt(inner.slice(i + 1, i + 3), 16));
+            i += 2;
+          } else if (esc === "u" && i + 4 < inner.length) {
+            const cp = parseInt(inner.slice(i + 1, i + 5), 16);
+            for (const b of enc.encode(String.fromCodePoint(cp))) outBytes.push(b);
+            i += 4;
+          } else if (esc === "U" && i + 8 < inner.length) {
+            const cp = parseInt(inner.slice(i + 1, i + 9), 16);
+            for (const b of enc.encode(String.fromCodePoint(cp))) outBytes.push(b);
+            i += 8;
+          } else {
+            for (const b of enc.encode(esc)) outBytes.push(b);
+          }
+        }
+        return new TextDecoder("utf-8").decode(new Uint8Array(outBytes));
+      }
+      function unwrapGnoQevalString(raw) {
+        const trimmed = raw.trim();
+        const match = trimmed.match(/^\("([\s\S]*)"\s+string\)$/);
+        if (!match) throw new Error("Unexpected qeval string envelope: " + trimmed.slice(0, 120));
+        return unescapeGoDoubleQuoted(match[1]);
+      }
+
+      async function queryStatus() {
+        const res = await fetch(`${RPC_BASE}/status`);
+        if (!res.ok) throw new Error("RPC status HTTP " + res.status);
+        const json = await res.json();
+        return {
+          network: json.result?.node_info?.network || "onyx-1",
+          height: json.result?.sync_info?.latest_block_height || "?",
+        };
+      }
+
+      async function queryQeval(callExpr) {
+        const fullExpr = `${REALM_PATH}.${callExpr}`;
+        const url = `${RPC_BASE}/abci_query?path=%22vm/qeval%22&data=0x${utf8ToHex(fullExpr)}`;
+        const res = await fetch(url);
+        if (!res.ok) throw new Error("RPC qeval HTTP " + res.status);
+        const json = await res.json();
+        const resp = json.result?.response;
+        if (resp?.ResponseBase?.Error) {
+          throw new Error(JSON.stringify(resp.ResponseBase.Error));
+        }
+        const b64 = resp?.ResponseBase?.Data;
+        if (!b64) throw new Error("Empty qeval response (realm may not be deployed yet)");
+        return unwrapGnoQevalString(base64ToUtf8(b64));
+      }
+
+      // --- Exact p/evidence canonical serialization + browser WebCrypto SHA-256 ---
+      function byteLen(str) {
+        return new TextEncoder().encode(str).length;
+      }
+      function writeCanonField(parts, key, val) {
+        parts.push(`${key}=${byteLen(val)}:${val}\n`);
+      }
+      function canonicalString(env) {
+        const parts = [];
+        writeCanonField(parts, "domain", "aegisledger.evidence.v1");
+        writeCanonField(parts, "version", "1");
+        writeCanonField(parts, "case_slug", env.case_slug.trim());
+        writeCanonField(parts, "protocol_slug", env.protocol_slug.trim());
+        writeCanonField(parts, "claim", env.claim.trim());
+        writeCanonField(parts, "verdict", env.verdict.trim());
+        writeCanonField(parts, "confidence_bps", String(env.confidence_bps));
+        writeCanonField(parts, "issued_at", env.issued_at.trim());
+        writeCanonField(parts, "source_count", String(env.sources.length));
+        env.sources.forEach((src, i) => {
+          writeCanonField(parts, `src_title_${i}`, src.title.trim());
+          writeCanonField(parts, `src_url_${i}`, src.url.trim());
+        });
+        return parts.join("");
+      }
+      function encodeSourcesSpec(sources) {
+        let out = `aegis-sources-v1|${sources.length}|`;
+        for (const s of sources) {
+          const t = s.title.trim();
+          const u = s.url.trim();
+          out += `${byteLen(t)}:${t}${byteLen(u)}:${u}`;
+        }
+        return out;
+      }
+      async function sha256Hex(str) {
+        const bytes = new TextEncoder().encode(str);
+        const digest = await crypto.subtle.digest("SHA-256", bytes);
+        return Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, "0")).join("");
+      }
+
+      // --- Rendering ---
+      function renderMetrics(data) {
+        const live = data.live_counts || {};
+        const gen = data.genesis_counts || {};
+        const pol = data.review_policy || {};
+
+        document.getElementById("mLiveProto").textContent = String(live.protocols ?? 0);
+        document.getElementById("mGenProto").textContent = `Genesis benchmarks: ${gen.protocols ?? 0}`;
+
+        document.getElementById("mLiveEv").textContent = String(live.evidences ?? 0);
+        document.getElementById("mEvBreakdown").textContent =
+          `${live.verified ?? 0} verified · ${live.pending ?? 0} pending · ${live.disputed ?? 0} disputed · ${gen.evidences ?? 0} genesis`;
+
+        document.getElementById("mLiveVal").textContent = String(live.valuation_events ?? 0);
+        document.getElementById("mGenVal").textContent = `Genesis showcase: ${gen.valuation_events ?? 0}`;
+
+        document.getElementById("mCommittee").textContent = pol.committee_ready
+          ? `ACTIVE (${pol.active_reviewers})`
+          : `BOOTSTRAP (${pol.active_reviewers}/${pol.min_operational_reviewers})`;
+        document.getElementById("mCommitteeSub").textContent =
+          `Quorum ${pol.reviewer_quorum ?? 2} · Dispute ${pol.dispute_threshold ?? 2} · Window ${pol.dispute_window_blocks ?? 1000} blk`;
+
+        document.getElementById("merkleCommitment").textContent = data.merkle_commitment || "—";
+      }
+
+      function renderProtocolsTable(data) {
+        const tbody = document.getElementById("protoTbody");
+        tbody.textContent = "";
+        const list = data.protocols || [];
+        document.getElementById("protoCountBadge").textContent = `${list.length} tracked`;
+
+        list.forEach((pr, idx) => {
+          const tr = el("tr", {
+            class: "clickable" + (pr.slug === selectedProtocolSlug ? " selected" : ""),
+            onclick: () => selectProtocol(pr),
+          });
+          const originBadge = pr.is_genesis
+            ? el("span", { class: "badge b-muted", text: "Genesis" })
+            : el("span", { class: "badge b-purple", text: "Community" });
+          const deltaClass = pr.delta_fdv_usd > 0 ? "delta-pos" : pr.delta_fdv_usd < 0 ? "delta-neg" : "mono";
+          tr.append(
+            el("td", { class: "mono", text: String(idx + 1) }),
+            el("td", null, el("strong", { text: pr.name }), el("div", { class: "mono", style: "font-size:11px;color:var(--muted)", text: pr.category })),
+            el("td", null, originBadge),
+            el("td", { class: "mono", text: fmtBps(pr.composite_bps) }),
+            el("td", { class: "mono", text: `${fmtBps(pr.initial_tge_bps)} → ${fmtBps(pr.current_tge_bps)}` }),
+            el("td", { class: "mono", text: fmtUSD(pr.implied_fdv_usd) }),
+            el("td", { class: deltaClass, text: fmtSignedUSD(pr.delta_fdv_usd) })
+          );
+          tbody.appendChild(tr);
+        });
+      }
+
+      async function selectProtocol(pr) {
+        selectedProtocolSlug = pr.slug;
+        if (ledgerData) renderProtocolsTable(ledgerData);
+
+        document.getElementById("protoDetailTitle").textContent = `${pr.name} (${pr.slug})`;
+        const link = document.getElementById("protoGnowebLink");
+        link.style.display = "inline-block";
+        link.href = `${GNOWEB_BASE}/r/${DEPLOYER}/aegisledger:protocol/${encodeURIComponent(pr.slug)}`;
+
+        const body = document.getElementById("protoDetailBody");
+        body.textContent = "";
+        const kv = el("div", { class: "kv-list" });
+        const rows = [
+          ["Origin", pr.is_genesis ? "Genesis-Benchmark (demo fixture)" : "Community-Declared (permissionless)"],
+          ["Base FDV", fmtUSD(pr.base_fdv_usd)],
+          ["8-Factor Score", `${fmtBps(pr.composite_bps)} (${pr.composite_bps} bps · mult ${fmtBps(pr.multiplier_bps)})`],
+          ["TGE Prob", `${fmtBps(pr.initial_tge_bps)} → ${fmtBps(pr.current_tge_bps)}`],
+          ["Implied FDV", `${fmtUSD(pr.initial_fdv_usd)} → ${fmtUSD(pr.implied_fdv_usd)} (${fmtSignedUSD(pr.delta_fdv_usd)})`],
+          ["Capacity", `${pr.history_count} lifetime · ${pr.pending_count} pending · ${pr.active_signal_count} active · ${pr.archived_signal_count} archived`],
+        ];
+        for (const [k, v] of rows) {
+          kv.append(el("div", { class: "kv-k", text: k }), el("div", { class: "kv-v mono", text: v }));
+        }
+        body.appendChild(kv);
+
+        const histTitle = el("h3", { text: "On-Chain Valuation Audit Trail (Live qeval)" });
+        const histBox = el("div", { class: "empty table-scroll", text: "Loading per-protocol history from Onyx..." });
+        body.append(histTitle, histBox);
+
+        try {
+          const raw = await queryQeval(`GetProtocolHistoryPageJSON(${escapeGnoStringLiteral(pr.slug)}, 0, 10)`);
+          const hist = JSON.parse(raw);
+          histBox.textContent = "";
+          if (!hist.items || hist.items.length === 0) {
+            histBox.textContent = "No valuation recalculation events recorded for this protocol yet.";
+            return;
+          }
+          const tbl = el("table");
+          tbl.appendChild(el("thead", null, el("tr", null,
+            el("th", { text: "Event" }),
+            el("th", { text: "Block" }),
+            el("th", { text: "Action" }),
+            el("th", { text: "FDV Shift" })
+          )));
+          const tb = el("tbody");
+          for (const ev of hist.items) {
+            tb.appendChild(el("tr", null,
+              el("td", { class: "mono", text: `${ev.id} (${ev.evidence_id})` }),
+              el("td", { class: "mono", text: String(ev.height) }),
+              el("td", null, el("span", { class: ev.reason === "VERIFIED" ? "badge b-green" : "badge b-rose", text: ev.reason })),
+              el("td", { class: "mono", text: `${fmtUSD(ev.before_fdv_usd)} → ${fmtUSD(ev.after_fdv_usd)}` })
+            ));
+          }
+          tbl.appendChild(tb);
+          histBox.appendChild(tbl);
+        } catch (err) {
+          histBox.textContent = "Failed to fetch history: " + err.message;
+        }
+      }
+
+      function statusBadge(status) {
+        if (status === "VERIFIED") return el("span", { class: "badge b-green", text: status });
+        if (status === "PENDING") return el("span", { class: "badge b-amber", text: status });
+        if (status === "DISPUTED" || status === "REJECTED") return el("span", { class: "badge b-rose", text: status });
+        return el("span", { class: "badge b-muted", text: status });
+      }
+
+      function renderEvidencesTable(data) {
+        const tbody = document.getElementById("evTbody");
+        tbody.textContent = "";
+        const all = data.evidences || [];
+        const filtered = all.filter((ev) => {
+          if (activeFilter === "ALL") return true;
+          if (activeFilter === "LIVE") return !ev.is_genesis;
+          if (activeFilter === "GENESIS") return !!ev.is_genesis;
+          return ev.status === activeFilter;
+        });
+        document.getElementById("evCountBadge").textContent = `${filtered.length} / ${all.length} shown`;
+
+        if (filtered.length === 0) {
+          tbody.appendChild(el("tr", null, el("td", { colspan: "7", class: "empty", text: "No evidences match this filter." })));
+          return;
+        }
+        for (const ev of filtered) {
+          const tr = el("tr", {
+            class: "clickable" + (ev.id === selectedEvidenceId ? " selected" : ""),
+            onclick: () => selectEvidence(ev),
+          });
+          tr.append(
+            el("td", { class: "mono", text: ev.id }),
+            el("td", null, el("span", { class: ev.is_genesis ? "badge b-muted" : "badge b-purple", text: ev.is_genesis ? "GENESIS" : "LIVE" })),
+            el("td", { class: "mono", text: ev.protocol_slug }),
+            el("td", { class: "mono", text: `${ev.verdict} (${fmtBps(ev.confidence_bps)})` }),
+            el("td", null, statusBadge(ev.status)),
+            el("td", { class: "mono", text: `${ev.support_count}/${ev.reject_count}` }),
+            el("td", { class: "mono", text: shortHex(ev.seal) })
+          );
+          tbody.appendChild(tr);
+        }
+      }
+
+      function selectEvidence(ev) {
+        selectedEvidenceId = ev.id;
+        if (ledgerData) renderEvidencesTable(ledgerData);
+
+        document.getElementById("evDetailTitle").textContent = `Evidence Dossier ${ev.id}`;
+        const link = document.getElementById("evGnowebLink");
+        link.style.display = "inline-block";
+        link.href = `${GNOWEB_BASE}/r/${DEPLOYER}/aegisledger:evidence/${encodeURIComponent(ev.id)}`;
+
+        const body = document.getElementById("evDetailBody");
+        body.textContent = "";
+
+        const kv = el("div", { class: "kv-list" });
+        const rows = [
+          ["Scope", ev.is_genesis ? "Genesis Showcase Fixture" : `Live On-Chain (block ${ev.created_height})`],
+          ["Status", `${ev.status} (support ${ev.support_count} / reject ${ev.reject_count} / disputes ${ev.dispute_count})`],
+          ["Protocol / Case", `${ev.protocol_slug} · ${ev.case_slug}`],
+          ["Verdict", `${ev.verdict} · ${fmtBps(ev.confidence_bps)} confidence`],
+          ["Frozen Signal", ev.frozen_weight_bps ? `${fmtBps(ev.frozen_weight_bps)} weight · ${ev.frozen_shift_bps >= 0 ? "+" : ""}${fmtBps(ev.frozen_shift_bps)} shift` : "Not yet finalized"],
+          ["Issued At (UTC)", ev.issued_at],
+          ["SHA-256 Seal", ev.seal],
+        ];
+        for (const [k, v] of rows) {
+          kv.append(el("div", { class: "kv-k", text: k }), el("div", { class: "kv-v mono", text: v }));
+        }
+        body.appendChild(kv);
+
+        body.appendChild(el("h3", { text: "Claim" }));
+        body.appendChild(el("p", { style: "margin:0 0 12px;font-size:13px;", text: ev.claim }));
+
+        body.appendChild(el("h3", { text: "Public Sources" }));
+        const ul = el("ul", { style: "margin:0 0 14px;padding-left:18px;font-size:13px;" });
+        for (const s of ev.sources || []) {
+          const href = safeHref(s.url);
+          const li = el("li");
+          if (href) {
+            li.appendChild(el("a", { href, target: "_blank", rel: "noopener noreferrer", text: s.title }));
+          } else {
+            li.textContent = s.title;
+          }
+          ul.appendChild(li);
+        }
+        body.appendChild(ul);
+
+        const actions = el("div", { style: "display:flex;gap:8px;flex-wrap:wrap;" });
+        const liveCheckOut = el("div", { class: "mono", style: "margin-top:10px;font-size:12px;color:var(--muted);" });
+        actions.append(
+          el("button", {
+            class: "small primary",
+            text: "Load into Tamper Lab →",
+            onclick: () => {
+              loadIntoLab(ev);
+              document.getElementById("labClaim").scrollIntoView({ behavior: "smooth", block: "center" });
+            },
+          }),
+          el("button", {
+            class: "small",
+            text: "Verify Seal Live On-Chain",
+            onclick: async () => {
+              liveCheckOut.textContent = "Querying Onyx VerifyEvidenceSeal...";
+              try {
+                const res = await queryQeval(`VerifyEvidenceSeal(${escapeGnoStringLiteral(ev.id)})`);
+                liveCheckOut.textContent = "Onyx VM returned: " + res;
+                liveCheckOut.style.color = res.startsWith("OK:") ? "var(--green)" : "var(--rose)";
+              } catch (err) {
+                liveCheckOut.textContent = "RPC error: " + err.message;
+                liveCheckOut.style.color = "var(--rose)";
+              }
+            },
+          })
+        );
+        body.append(actions, liveCheckOut);
+      }
+
+      // --- Interactive 1-Byte Tamper Lab ---
+      function populateLabSelector(data) {
+        const sel = document.getElementById("labEvidenceSelect");
+        sel.textContent = "";
+        for (const ev of data.evidences || []) {
+          sel.appendChild(el("option", {
+            value: ev.id,
+            text: `${ev.id} · ${ev.protocol_slug} · ${ev.status} (${ev.is_genesis ? "GENESIS" : "LIVE"})`,
+          }));
+        }
+        if ((data.evidences || []).length > 0 && !labOriginalEvidence) {
+          const preferredEv =
+            data.evidences.find((e) => !e.is_genesis && e.status === "VERIFIED") ||
+            data.evidences.find((e) => !e.is_genesis) ||
+            data.evidences[0];
+          loadIntoLab(preferredEv);
+        }
+      }
+
+      function loadIntoLab(ev) {
+        labOriginalEvidence = ev;
+        document.getElementById("labEvidenceSelect").value = ev.id;
+        document.getElementById("labClaim").value = ev.claim;
+        document.getElementById("labVerdict").value = ev.verdict;
+        document.getElementById("labConfidence").value = String(ev.confidence_bps);
+        document.getElementById("labExpectedSeal").value = ev.seal;
+        runDualVerification();
+      }
+
+      async function runDualVerification() {
+        if (!labOriginalEvidence) return;
+        const parsedConf = Number.parseInt(document.getElementById("labConfidence").value, 10);
+        const safeConf = Number.isFinite(parsedConf) ? parsedConf : 0;
+        const candidate = {
+          case_slug: labOriginalEvidence.case_slug,
+          protocol_slug: labOriginalEvidence.protocol_slug,
+          claim: document.getElementById("labClaim").value,
+          verdict: document.getElementById("labVerdict").value,
+          confidence_bps: safeConf,
+          issued_at: labOriginalEvidence.issued_at,
+          sources: labOriginalEvidence.sources || [],
+        };
+        const expectedSeal = document.getElementById("labExpectedSeal").value.trim();
+        const canon = canonicalString(candidate);
+        document.getElementById("labCanonicalPre").textContent = canon;
+
+        const localSeal = await sha256Hex(canon);
+        const localMatch = localSeal === expectedSeal;
+
+        const box = document.getElementById("labVerdictBox");
+        const title = document.getElementById("labVerdictTitle");
+        const details = document.getElementById("labVerdictDetails");
+        box.className = "verdict-box " + (localMatch ? "ok" : "fail");
+        title.textContent = localMatch
+          ? "LOCAL SHA-256 MATCH ✓ — querying Onyx VM..."
+          : "1-BYTE TAMPER DETECTED LOCALLY ✗ — verifying rejection on Onyx VM...";
+        details.textContent = `Local WebCrypto SHA-256: ${localSeal}\nExpected Anchored Seal:  ${expectedSeal}`;
+
+        try {
+          const spec = encodeSourcesSpec(candidate.sources);
+          const qCall = `VerifyExternalPackageWithSources(${escapeGnoStringLiteral(candidate.case_slug)}, ${escapeGnoStringLiteral(candidate.protocol_slug)}, ${escapeGnoStringLiteral(candidate.claim)}, ${escapeGnoStringLiteral(candidate.verdict)}, ${Math.trunc(candidate.confidence_bps)}, ${escapeGnoStringLiteral(spec)}, ${escapeGnoStringLiteral(candidate.issued_at)}, ${escapeGnoStringLiteral(expectedSeal)})`;
+          const [vmRes, lookupRes] = await Promise.all([
+            queryQeval(qCall),
+            queryQeval(`LookupSealStatus(${escapeGnoStringLiteral(localSeal)})`),
+          ]);
+          const vmMatched = vmRes.startsWith("SEAL_MATCH:");
+          box.className = "verdict-box " + (vmMatched && localMatch ? "ok" : "fail");
+          title.textContent = vmMatched && localMatch
+            ? "SEAL_MATCH ✓ — VERIFIED BY BOTH BROWSER & ONYX VM"
+            : "REJECTED:SEAL_MISMATCH — TAMPER CAUGHT BY ONYX VM";
+          details.textContent =
+            `Browser WebCrypto SHA-256: ${localSeal}\n` +
+            `Onyx VM qeval result:      ${vmRes}\n` +
+            `On-chain ledger lookup:    ${lookupRes}`;
+        } catch (err) {
+          details.textContent += `\nOnyx RPC verification error: ${err.message}`;
+        }
+      }
+
+      // --- Main Refresh ---
+      async function refreshLive() {
+        const dot = document.getElementById("connDot");
+        const txt = document.getElementById("connText");
+        dot.className = "dot";
+        txt.textContent = "Querying Onyx testnet RPC...";
+        try {
+          const [st, rawSummary] = await Promise.all([
+            queryStatus(),
+            queryQeval("GetLedgerSummaryJSON()"),
+          ]);
+          ledgerData = JSON.parse(rawSummary);
+          dot.className = "dot live";
+          txt.textContent = `LIVE ${st.network} · Block #${Number(st.height).toLocaleString("en-US")}`;
+
+          renderMetrics(ledgerData);
+          renderProtocolsTable(ledgerData);
+          renderEvidencesTable(ledgerData);
+          populateLabSelector(ledgerData);
+
+          if (!selectedProtocolSlug && ledgerData.protocols?.length) {
+            const preferredProto =
+              ledgerData.protocols.find((p) => p.slug === "pendle-boros") ||
+              ledgerData.protocols.find((p) => p.slug === "etherfi-cash") ||
+              ledgerData.protocols[0];
+            selectProtocol(preferredProto);
+          }
+          if (!selectedEvidenceId && ledgerData.evidences?.length) {
+            const preferredEv =
+              ledgerData.evidences.find((e) => !e.is_genesis && e.status === "VERIFIED") ||
+              ledgerData.evidences.find((e) => !e.is_genesis) ||
+              ledgerData.evidences[0];
+            selectEvidence(preferredEv);
+          }
+        } catch (err) {
+          dot.className = "dot err";
+          txt.textContent = "Onyx RPC error: " + err.message;
+        }
+      }
+
+      // --- Event wiring ---
+      document.getElementById("refreshBtn").addEventListener("click", refreshLive);
+      document.getElementById("copyMerkleBtn").addEventListener("click", async () => {
+        const val = document.getElementById("merkleCommitment").textContent;
+        try {
+          await navigator.clipboard.writeText(val);
+          document.getElementById("copyMerkleBtn").textContent = "Copied!";
+          setTimeout(() => (document.getElementById("copyMerkleBtn").textContent = "Copy Commitment"), 1400);
+        } catch (_) {}
+      });
+      document.getElementById("evFilters").addEventListener("click", (e) => {
+        if (!e.target.matches("button[data-filter]")) return;
+        activeFilter = e.target.getAttribute("data-filter");
+        for (const b of document.querySelectorAll("#evFilters button")) {
+          b.classList.toggle("active", b === e.target);
+        }
+        if (ledgerData) renderEvidencesTable(ledgerData);
+      });
+      document.getElementById("labEvidenceSelect").addEventListener("change", (e) => {
+        const found = (ledgerData?.evidences || []).find((x) => x.id === e.target.value);
+        if (found) loadIntoLab(found);
+      });
+      document.getElementById("tamperOneByteBtn").addEventListener("click", () => {
+        const ta = document.getElementById("labClaim");
+        if (!ta.value) return;
+        ta.value = ta.value.endsWith("!") ? ta.value.slice(0, -1) + "?" : ta.value + "!";
+        runDualVerification();
+      });
+      document.getElementById("restoreOrigBtn").addEventListener("click", () => {
+        if (labOriginalEvidence) loadIntoLab(labOriginalEvidence);
+      });
+      document.getElementById("runVerifyBtn").addEventListener("click", runDualVerification);
+
+      refreshLive();
+    })();
+  </script>
+</body>
+</html>
